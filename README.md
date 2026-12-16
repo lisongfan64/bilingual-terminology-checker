@@ -1,45 +1,67 @@
 # Bilingual Terminology Checker
 
-An offline QA tool for technical Chinese-to-English translations. Compare aligned source/target segments with a project-specific glossary; identify missing preferred terms and known inconsistent alternatives.
+Local terminology QA for aligned Chinese-to-English technical translations. Find missing preferred terms and inconsistent known alternatives using a project-specific glossary.
 
-**Status:** Initial prototype; no external adoption, translation accuracy benchmark or production readiness claimed.
+**Current scope:** initial public prototype, v0.2 development; no verified external adoption or translation accuracy benchmark.
 
-## Quick start
+## Try it
 
-Requires Python 3.9+ (standard library only).
+Python 3.9+; no third-party dependencies, model API or network. Download/clone and run:
 
-    python check_terms.py --self-test
+```bash
+python check_terms.py --self-test
+python check_terms.py example_glossary.csv example_segments.csv
+```
 
-Save the following as glossary.csv:
+The synthetic example contains four aligned segments. Segments 2 and 4 deliberately use nonpreferred terminology; the report flags two segments and exits with status 1 to support QA pipelines.
 
-    zh,preferred,alternatives
-    控制计划,control plan,control scheme|control program
-    根因分析,root cause analysis,cause analysis
+Glossary CSV columns: `zh,preferred,alternatives` (alternative translations are separated by pipes, and the column is optional).
 
-Save the following as segments.csv:
+```csv
+zh,preferred,alternatives
+控制计划,control plan,control scheme|control program
+根因分析,root cause analysis,cause analysis
+```
 
-    id,zh,en
-    1,更新控制计划,Update the control plan.
-    2,进行根因分析,Perform cause analysis.
+Aligned segment CSV columns: `id,zh,en`, with unique nonempty IDs; quote CSV fields containing commas. UTF-8 with or without BOM is supported.
 
-Run:
+## Matching behavior
 
-    python check_terms.py glossary.csv segments.csv
+- Unicode NFKC normalization and case-folding.
+- Word boundaries for English/ASCII glossary terms to avoid embedded substring hits.
+- Suppresses shorter alternative phrases occurring only inside the preferred phrase; still reports a separately occurring alternative.
+- Rejects duplicate glossary source terms and segment IDs.
 
-The JSON report flags segment 2. Exit code 1 means at least one finding. The glossary accepts an optional pipe-separated alternatives field. CSV quoting is supported.
+## Repository map
 
-## Boundaries
+| File | Purpose |
+|---|---|
+| check_terms.py | Local scanner and JSON report |
+| test_terms.py | Unit and fixture tests |
+| example_glossary.csv | Fictional example terminology |
+| example_segments.csv | Four fictional aligned segments |
+| CONTRIBUTING.md | Contribution and maintenance process |
+| CHANGELOG.md | Version changes |
 
-Requires manually aligned segments. Literal matching with Unicode normalization is not a translation-quality verdict: inflections, overlapping glossary entries and context can produce misses or false positives. Review findings manually. No documents are sent to any service. Use only nonconfidential, authorized samples.
+## Limitations
 
-## Roadmap
+Literal matching may miss inflections, synonyms, nonliteral translations or context-sensitive word choice. It cannot align documents or determine overall translation quality. Review findings manually and never commit customer documents, private terminology or credentials.
 
-- CSV fixture corpus and additional term matching modes.
-- Import/export alignment workflows and reporting.
-- Unit tests for edge cases and CI.
+## Next steps
 
-Contributions and reproducible issue reports are welcome. MIT license.
+Add practical reporting and configurable term matching modes, document alignment ingestion, and build an authorized synthetic regression corpus. Contributions are welcome.
 
 ## 中文简介
 
-本地检查中英对照技术文档术语一致性，支持自定义术语表、首选译法及替代译法，输出逐段缺失及不一致提示。属于辅助校对工具，不代替翻译专家。
+本地检查中英对照技术文档的术语一致性，支持自定义术语表、首选译法及替代译法，逐段输出缺失与不一致提示。该工具是辅助校对工具，不代替翻译专家。
+
+## Portable, record-preserving glossary handoff (experimental)
+
+The independent `handoff.py` helper demonstrates how an authorized public glossary can be packaged as numbered, bounded JSONL text chunks for another tool that cannot access the original file. Records are never split or silently truncated; an oversized record is reported. Chunk markers are outside the JSONL payload.
+
+```bash
+python handoff.py example_glossary.csv --max-chars 300
+python -m unittest discover -v
+```
+
+The example is synthetic and not derived from any employer's private terminology database. Review authorization and redact sensitive terms before sharing any actual dataset.
